@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>HỆ THỐNG QUẢN TRỊ NỘI BỘ - NEOBLOX</title>
+    <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;700;900&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --bg: #f8f9fa; --sidebar: #1a1a2e; --primary: #00f2ff;
+            --success: #2ecc71; --danger: #e74c3c; --text: #2d3436;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Lexend', sans-serif; background: var(--bg); display: flex; min-height: 100vh; color: var(--text); }
+
+        /* SIDEBAR */
+        aside {
+            width: 280px; background: var(--sidebar); color: #fff;
+            position: fixed; height: 100vh; padding: 30px 20px;
+        }
+        .brand { font-size: 24px; font-weight: 900; color: var(--primary); margin-bottom: 40px; text-align: center; border-bottom: 1px solid #333; padding-bottom: 20px; }
+        .nav-link { 
+            display: flex; align-items: center; gap: 15px; padding: 15px;
+            color: rgba(255,255,255,0.7); text-decoration: none; border-radius: 10px; transition: 0.3s; margin-bottom: 10px;
+        }
+        .nav-link:hover, .active { background: rgba(0, 242, 255, 0.1); color: var(--primary); }
+
+        /* MAIN CONTENT */
+        main { margin-left: 280px; flex: 1; padding: 40px; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 40px; }
+        
+        /* DASHBOARD STATS */
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 25px; margin-bottom: 40px; }
+        .stat-card {
+            background: #fff; padding: 25px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+            border-bottom: 5px solid var(--primary);
+        }
+        .stat-card small { color: #888; font-weight: bold; text-transform: uppercase; font-size: 12px; }
+        .stat-card h2 { font-size: 32px; margin-top: 10px; font-family: 'JetBrains Mono'; color: #000; }
+
+        /* DATA TABLE */
+        .table-container { background: #fff; border-radius: 20px; padding: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); }
+        table { width: 100%; border-collapse: collapse; }
+        th { padding: 15px; text-align: left; background: #fafafa; color: #666; font-size: 13px; border-bottom: 2px solid #eee; }
+        td { padding: 20px 15px; border-bottom: 1px solid #f0f0f0; font-size: 14px; }
+
+        /* BADGES & BUTTONS */
+        .badge { padding: 6px 12px; border-radius: 50px; font-size: 11px; font-weight: bold; }
+        .bg-pending { background: #fff8e1; color: #ffa000; }
+        .bg-done { background: #e8f5e9; color: #2e7d32; }
+
+        .btn { border: none; padding: 8px 15px; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.3s; }
+        .btn-check { background: var(--success); color: white; margin-right: 5px; }
+        .btn-del { background: var(--danger); color: white; }
+        .btn:hover { opacity: 0.8; transform: scale(1.05); }
+
+        #notify { position: fixed; bottom: 20px; right: 20px; padding: 15px 30px; border-radius: 10px; color: #fff; display: none; z-index: 1000; }
+    </style>
+</head>
+<body>
+
+<aside>
+    <div class="brand">NEO-ADMIN</div>
+    <a href="#" class="nav-link active"><i class="fas fa-shopping-cart"></i> Đơn Hàng Mới</a>
+    <a href="#" class="nav-link"><i class="fas fa-users"></i> Khách Hàng</a>
+    <a href="#" class="nav-link" onclick="exportExcel()"><i class="fas fa-file-export"></i> Xuất Dữ Liệu</a>
+    <div style="margin-top: 50px;">
+        <button class="btn btn-del" style="width: 100%;" onclick="resetAll()">RESET HỆ THỐNG</button>
+    </div>
+</aside>
+
+<main>
+    <div class="header">
+        <h1>Bảng Điều Khiển Quản Trị</h1>
+        <div id="clock" style="font-weight: bold; color: #888;">00:00:00</div>
+    </div>
+
+    
+    <div class="stats-grid">
+        <div class="stat-card">
+            <small>Doanh Thu Đã Duyệt</small>
+            <h2 id="st-revenue">0đ</h2>
+        </div>
+        <div class="stat-card">
+            <small>Tổng Đơn Hàng</small>
+            <h2 id="st-total">0</h2>
+        </div>
+        <div class="stat-card">
+            <small>Đơn Chờ Xử Lý</small>
+            <h2 id="st-pending" style="color: var(--danger);">0</h2>
+        </div>
+    </div>
+
+    <div class="table-container">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
+            <h3>Danh Sách Giao Dịch Từ Shop</h3>
+            <button class="btn" style="background: #000; color: #fff;" onclick="sync()">LÀM MỚI (REFRESH)</button>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Tên Roblox</th>
+                    <th>Sản Phẩm</th>
+                    <th>Giá Tiền</th>
+                    <th>Thời Gian</th>
+                    <th>Trạng Thái</th>
+                    <th>Thao Tác</th>
+                </tr>
+            </thead>
+            <tbody id="data-rows">
+                </tbody>
+        </table>
+    </div>
+</main>
+
+<div id="notify"></div>
+
+<script>
+    // PHẦN LOGIC ĐỒNG BỘ - KẾT NỐI VỚI KEY 'neo_db' CỦA FILE CLIENT
+    const DATABASE_KEY = 'neo_db';
+
+    function sync() {
+        const data = JSON.parse(localStorage.getItem(DATABASE_KEY) || "[]");
+        render(data);
+        updateStats(data);
+        showNotify("Đã cập nhật dữ liệu mới nhất!", "#2ecc71");
+    }
+
+    function render(data) {
+        const tbody = document.getElementById('data-rows');
+        if(data.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:100px; color:#aaa;">Chưa có đơn hàng nào từ trang chủ.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = data.map((item, index) => {
+            // Đảo ngược index để cái mới nhất lên đầu
+            const actualIndex = data.length - 1 - index;
+            const o = data[actualIndex];
+            
+            return `
+                <tr>
+                    <td>${o.id}</td>
+                    <td><b>${o.user}</b></td>
+                    <td>${o.prod}</td>
+                    <td style="color: #27ae60; font-weight: bold;">${o.price.toLocaleString()}đ</td>
+                    <td style="font-size: 11px; color: #999;">${o.time}</td>
+                    <td><span class="badge ${o.status === 'ĐÃ XONG' ? 'bg-done' : 'bg-pending'}">${o.status || 'CHỜ DUYỆT'}</span></td>
+                    <td>
+                        ${o.status !== 'ĐÃ XONG' ? `<button class="btn btn-check" onclick="updateStatus(${actualIndex}, 'ĐÃ XONG')">Duyệt</button>` : ''}
+                        <button class="btn btn-del" onclick="removeOrder(${actualIndex})">Xóa</button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    function updateStats(data) {
+        let rev = 0;
+        let pending = 0;
+        data.forEach(o => {
+            if(o.status === 'ĐÃ XONG') rev += o.price;
+            else pending++;
+        });
+        document.getElementById('st-revenue').innerText = rev.toLocaleString() + "đ";
+        document.getElementById('st-total').innerText = data.length;
+        document.getElementById('st-pending').innerText = pending;
+    }
+
+    function updateStatus(index, status) {
+        const data = JSON.parse(localStorage.getItem(DATABASE_KEY));
+        data[index].status = status;
+        localStorage.setItem(DATABASE_KEY, JSON.stringify(data));
+        sync();
+    }
+
+    function removeOrder(index) {
+        if(!confirm("Bạn có chắc chắn muốn xóa đơn hàng này?")) return;
+        const data = JSON.parse(localStorage.getItem(DATABASE_KEY));
+        data.splice(index, 1);
+        localStorage.setItem(DATABASE_KEY, JSON.stringify(data));
+        sync();
+    }
+
+    function resetAll() {
+        if(confirm("XÓA TOÀN BỘ DỮ LIỆU ĐƠN HÀNG? Việc này không thể hoàn tác.")) {
+            localStorage.setItem(DATABASE_KEY, "[]");
+            sync();
+        }
+    }
+
+    function showNotify(msg, color) {
+        const n = document.getElementById('notify');
+        n.innerText = msg;
+        n.style.background = color;
+        n.style.display = 'block';
+        setTimeout(() => n.style.display = 'none', 3000);
+    }
+
+    // Đồng hồ
+    setInterval(() => {
+        document.getElementById('clock').innerText = new Date().toLocaleTimeString();
+    }, 1000);
+
+    // Load lần đầu
+    sync();
+</script>
+</body>
+</html>
